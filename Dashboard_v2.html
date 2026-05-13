@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="Smart Health Gauntlet - AI-powered telerehabilitation dashboard with Web Bluetooth, TensorFlow.js sign language recognition, and DTW kinematic analysis.">
+    <meta name="theme-color" content="#0a0e17">
+    <title>S-GAUNTLET AI DASHBOARD</title>
+    <!-- Web Bluetooth & Edge-AI Medical UI -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap');
+
+        :root {
+            --bg-deep: #0a0e17;
+            --surface-color: rgba(16, 25, 43, 0.6);
+            --primary-cyan: #00f2fe;
+            --primary-blue: #4facfe;
+            --accent-green: #00ffa3;
+            --accent-error: #ff4b4b;
+            --text-main: #f0f4f8;
+            --text-dim: #8a9bb2;
+            --border-glass: rgba(0, 242, 254, 0.15);
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 20px 40px;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            background-image: radial-gradient(circle at 15% 50%, rgba(79, 172, 254, 0.08), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(0, 242, 254, 0.08), transparent 25%);
+            background-attachment: fixed;
+            box-sizing: border-box;
+            overflow-x: hidden;
+        }
+
+        /* GLASSMORPHISM UTILITIES */
+        .glass-panel {
+            background: var(--surface-color);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            padding: 24px;
+        }
+
+        /* HEADER */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 20px;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 28px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--primary-cyan), var(--primary-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 1px;
+        }
+
+        .brand-subtitle {
+            font-size: 13px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        /* BUTTONS */
+        button {
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            outline: none;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-connect {
+            background: rgba(0, 242, 254, 0.1);
+            color: var(--primary-cyan);
+            border: 1px solid var(--primary-cyan);
+            padding: 10px 24px;
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0);
+        }
+
+        .btn-connect:hover {
+            background: var(--primary-cyan);
+            color: #000;
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .btn-disconnect {
+            background: transparent;
+            color: var(--accent-error);
+            border: 1px solid var(--accent-error);
+            padding: 10px 24px;
+        }
+
+        .btn-disconnect:hover {
+            background: var(--accent-error);
+            color: #fff;
+        }
+
+        #status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-dim);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--text-dim);
+            animation: pulse-dot 2s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0% {
+                box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.4);
+            }
+
+            70% {
+                box-shadow: 0 0 0 5px rgba(255, 255, 255, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+            }
+        }
+
+        /* GRID LAYOUT */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 3fr;
+            gap: 24px;
+            flex: 1;
+        }
+
+        /* MODULE HEADERS */
+        .module-title {
+            font-size: 14px;
+            color: var(--primary-cyan);
+            margin: 0 0 20px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .module-title::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 16px;
+            background: var(--primary-cyan);
+            border-radius: 2px;
+        }
+
+        /* HAND ANATOMY METRICS */
+        .finger-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            gap: 15px;
+        }
+
+        .finger-card {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            transition: 0.3s;
+        }
+
+        .finger-card:hover {
+            border-color: rgba(0, 242, 254, 0.3);
+            background: rgba(0, 242, 254, 0.02);
+        }
+
+        .f-name {
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .f-data {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            line-height: 1.5;
+            color: var(--primary-cyan);
+            text-align: left;
+            padding-left: 10px;
+        }
+
+        /* CONTACT PADS (TOUCH) */
+        .touch-container {
+            margin-top: 25px;
+            display: flex;
+            gap: 15px;
+        }
+
+        .touch-node {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            color: var(--text-dim);
+            font-size: 12px;
+            transition: 0.2s;
+        }
+
+        .touch-active {
+            background: rgba(0, 255, 163, 0.1);
+            border-color: var(--accent-green);
+            color: var(--accent-green);
+            box-shadow: 0 0 10px rgba(0, 255, 163, 0.2);
+        }
+
+        /* AI & DTW PANELS */
+        .ai-output-box {
+            background: #000;
+            border: 1px solid var(--border-glass);
+            border-radius: 8px;
+            padding: 20px;
+            min-height: 120px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 32px;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .ai-output-box::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 242, 254, 0.1), transparent);
+            animation: sweep 3s infinite;
+        }
+
+        @keyframes sweep {
+            100% {
+                left: 200%;
+            }
+        }
+
+        .dtw-score {
+            font-size: 48px;
+            font-weight: 800;
+            color: var(--accent-green);
+            text-align: center;
+            margin-top: 10px;
+            transition: color 0.5s;
+        }
+
+        .dtw-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn-dtw {
+            flex: 1;
+            padding: 10px 12px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-record {
+            background: rgba(0, 242, 254, 0.1);
+            color: var(--primary-cyan);
+            border: 1px solid var(--primary-cyan);
+        }
+
+        .btn-record:hover {
+            background: var(--primary-cyan);
+            color: #000;
+        }
+
+        .btn-record.recording {
+            background: rgba(255, 75, 75, 0.2);
+            color: var(--accent-error);
+            border-color: var(--accent-error);
+            animation: pulse-rec 1s infinite;
+        }
+
+        @keyframes pulse-rec {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 rgba(255, 75, 75, 0.4);
+            }
+
+            50% {
+                box-shadow: 0 0 12px 0 rgba(255, 75, 75, 0.6);
+            }
+        }
+
+        .dtw-status {
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 12px;
+            margin-top: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            min-height: 18px;
+        }
+
+        .dtw-bar-bg {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+            margin-top: 12px;
+            overflow: hidden;
+        }
+
+        .dtw-bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 3px;
+            background: linear-gradient(90deg, var(--primary-cyan), var(--accent-green));
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* AI COLLECTOR PANEL */
+        .ai-label-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+            align-items: center;
+        }
+
+        .ai-label-row select {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.4);
+            color: var(--primary-cyan);
+            border: 1px solid var(--border-glass);
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .ai-label-row select:focus {
+            border-color: var(--primary-cyan);
+        }
+
+        .ai-label-row input {
+            width: 120px;
+            background: rgba(0, 0, 0, 0.4);
+            color: var(--text-main);
+            border: 1px solid var(--border-glass);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .ai-label-row input:focus {
+            border-color: var(--primary-cyan);
+        }
+
+        .ai-btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .btn-ai {
+            flex: 1;
+            padding: 9px 10px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            background: rgba(0, 242, 254, 0.1);
+            color: var(--primary-cyan);
+            border: 1px solid var(--primary-cyan);
+        }
+
+        .btn-ai:hover {
+            background: var(--primary-cyan);
+            color: #000;
+        }
+
+        .btn-ai:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .btn-ai:disabled:hover {
+            background: rgba(0, 242, 254, 0.1);
+            color: var(--primary-cyan);
+        }
+
+        .btn-collect-active {
+            background: rgba(255, 75, 75, 0.2) !important;
+            color: var(--accent-error) !important;
+            border-color: var(--accent-error) !important;
+            animation: pulse-rec 1s infinite;
+        }
+
+        .ai-sample-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+            max-height: 52px;
+            overflow-y: auto;
+        }
+
+        .sample-tag {
+            background: rgba(0, 242, 254, 0.08);
+            border: 1px solid rgba(0, 242, 254, 0.2);
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: var(--primary-cyan);
+        }
+
+        .ai-status {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-top: 10px;
+            min-height: 16px;
+        }
+
+        .ai-train-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 2px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .ai-train-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 2px;
+            background: linear-gradient(90deg, var(--primary-blue), var(--primary-cyan));
+            transition: width 0.3s;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div>
+            <h1 class="brand-title">S-GAUNTLET AI</h1>
+            <div class="brand-subtitle">Telemetry & Neural Analysis Dashboard</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <div id="status-indicator">
+                <div class="dot" id="led-dot"></div>
+                <span id="status-msg">SYSTEM STANDBY</span>
+            </div>
+            <button class="btn-connect" id="btn-ble" onclick="connectBLE()">INITIATE LINK</button>
+            <button class="btn-disconnect" id="btn-disconnect" onclick="disconnectBLE()"
+                style="display:none;">TERMINATE</button>
+        </div>
+    </header>
+
+    <div class="dashboard-grid">
+
+        <!-- CỘT 1: AI & ĐÁNH GIÁ Y TẾ (RIGHT SIDE FOCUS) -->
+        <div style="display: flex; flex-direction: column; gap: 24px;">
+
+            <div class="glass-panel">
+                <h3 class="module-title">AI TRANSLATOR (TENSORFLOW.js)</h3>
+                <div class="ai-output-box" id="sign-output">[ STANDBY ]</div>
+
+                <!-- Data Collection -->
+                <div class="ai-label-row" style="margin-top:15px;">
+                    <select id="ai-label-select">
+                        <option value="A">A</option>
+                        <option value="B">B</option>
+                        <option value="C">C</option>
+                        <option value="D">D</option>
+                        <option value="E">E</option>
+                        <option value="F">F</option>
+                    </select>
+                    <input type="text" id="ai-custom-label" placeholder="Or custom..." />
+                    <button class="btn-ai" id="btn-add-label" onclick="addCustomLabel()">+ ADD</button>
+                </div>
+
+                <div class="ai-btn-row">
+                    <button class="btn-ai" id="btn-collect" onclick="toggleCollect()">&#9679; COLLECT</button>
+                    <button class="btn-ai" id="btn-train" onclick="trainModel()" disabled>TRAIN MODEL</button>
+                    <button class="btn-ai" id="btn-predict" onclick="togglePredict()" disabled>PREDICT</button>
+                </div>
+
+                <div class="ai-sample-grid" id="ai-sample-grid"></div>
+                <div class="ai-status" id="ai-status">Select a label and connect BLE to collect data.</div>
+                <div class="ai-train-bar">
+                    <div class="ai-train-fill" id="ai-train-bar"></div>
+                </div>
+
+                <div class="ai-btn-row" style="margin-top:8px;">
+                    <button class="btn-ai" id="btn-save-model" onclick="saveModel()" disabled>SAVE MODEL</button>
+                    <button class="btn-ai" id="btn-load-model" onclick="loadModel()">LOAD MODEL</button>
+                    <button class="btn-ai" id="btn-clear-data" onclick="clearAllData()"
+                        style="border-color:var(--accent-error);color:var(--accent-error);">CLEAR DATA</button>
+                </div>
+            </div>
+
+            <div class="glass-panel" style="flex:1;">
+                <h3 class="module-title">DTW TELEREHABILITATION</h3>
+                <div style="font-size:12px; color:var(--text-dim); margin-bottom:10px;">Kinematic Trajectory Matching
+                    Score</div>
+                <div class="dtw-score" id="dtw-score-val">-- %</div>
+                <div class="dtw-bar-bg">
+                    <div class="dtw-bar-fill" id="dtw-bar"></div>
+                </div>
+                <div class="dtw-status" id="dtw-status">Awaiting Doctor Baseline</div>
+                <div class="dtw-controls">
+                    <button class="btn-dtw btn-record" id="btn-baseline" onclick="toggleBaseline()">&#9679; RECORD
+                        BASELINE</button>
+                    <button class="btn-dtw btn-record" id="btn-patient" onclick="togglePatient()" disabled>&#9679;
+                        PATIENT ATTEMPT</button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CỘT 2: TRẠNG THÁI BIOMECHANIC (SENSORS) -->
+        <div class="glass-panel">
+            <h3 class="module-title">RAW KINEMATICS (IMU NETWORK)</h3>
+
+            <div class="finger-grid">
+                <!-- Data Boxes created dynamically -->
+                <div class="finger-card">
+                    <div class="f-name">THUMB (F1)</div>
+                    <div class="f-data">
+                        W: <span id="qw-0">1.0</span><br>X: <span id="qx-0">0.0</span><br>
+                        Y: <span id="qy-0">0.0</span><br>Z: <span id="qz-0">0.0</span>
+                    </div>
+                </div>
+                <div class="finger-card">
+                    <div class="f-name">INDEX (F2)</div>
+                    <div class="f-data">
+                        W: <span id="qw-1">1.0</span><br>X: <span id="qx-1">0.0</span><br>
+                        Y: <span id="qy-1">0.0</span><br>Z: <span id="qz-1">0.0</span>
+                    </div>
+                </div>
+                <div class="finger-card">
+                    <div class="f-name">MIDDLE (F3)</div>
+                    <div class="f-data">
+                        W: <span id="qw-2">1.0</span><br>X: <span id="qx-2">0.0</span><br>
+                        Y: <span id="qy-2">0.0</span><br>Z: <span id="qz-2">0.0</span>
+                    </div>
+                </div>
+                <div class="finger-card">
+                    <div class="f-name">RING (F4)</div>
+                    <div class="f-data">
+                        W: <span id="qw-3">1.0</span><br>X: <span id="qx-3">0.0</span><br>
+                        Y: <span id="qy-3">0.0</span><br>Z: <span id="qz-3">0.0</span>
+                    </div>
+                </div>
+                <div class="finger-card">
+                    <div class="f-name">PINKY (F5)</div>
+                    <div class="f-data">
+                        W: <span id="qw-4">1.0</span><br>X: <span id="qx-4">0.0</span><br>
+                        Y: <span id="qy-4">0.0</span><br>Z: <span id="qz-4">0.0</span>
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="module-title" style="margin-top: 40px;">CAPACITIVE CONTACT PADS</h3>
+            <div class="touch-container">
+                <div class="touch-node" id="t-index">THUMB ↔ INDEX</div>
+                <div class="touch-node" id="t-middle">THUMB ↔ MIDDLE</div>
+                <div class="touch-node" id="t-ring">THUMB ↔ RING</div>
+                <div class="touch-node" id="t-pinky">THUMB ↔ PINKY</div>
+            </div>
+
+            <div
+                style="margin-top: 30px; padding: 15px; background: rgba(0,0,0,0.5); border-radius: 8px; font-family: 'JetBrains Mono'; font-size: 11px; color: var(--text-dim);">
+                <div style="color:var(--primary-cyan); margin-bottom:5px;">[TERMINAL] RAW BYTES RECEIVED:</div>
+                <div id="raw-log">Listening on BLE GATT stream...</div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT LOGIC (REFACTORED)              -->
+    <!-- ========================================== -->
+    <script>
+        const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+        const CHARACTERISTIC_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+
+        let bleDevice = null;
+        let bleCharacteristic = null;
+        let autoReconnectTimer = null;
+
+        // --- ARRAYS FOR LERP SMOOTHING (5 FINGERS x 4 QUATERNIONS) ---
+        let currQ = [[1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0]];
+        let targQ = [[1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0]];
+
+        // 60FPS LERP LOOP - Xử lý trơn tru dữ liệu MPU-6050
+        function animateNumbers() {
+            for (let i = 0; i < 5; i++) {
+                for (let j = 0; j < 4; j++) {
+                    currQ[i][j] += (targQ[i][j] - currQ[i][j]) * 0.15;
+                }
+                document.getElementById(`qw-${i}`).innerText = currQ[i][0].toFixed(2);
+                document.getElementById(`qx-${i}`).innerText = currQ[i][1].toFixed(2);
+                document.getElementById(`qy-${i}`).innerText = currQ[i][2].toFixed(2);
+                document.getElementById(`qz-${i}`).innerText = currQ[i][3].toFixed(2);
+            }
+            requestAnimationFrame(animateNumbers);
+        }
+        animateNumbers();
+
+        // =====================================
+        // BLE ROUTINES (Auto-Reconnect Kept)
+        // =====================================
+        const statusMsg = document.getElementById('status-msg');
+        const dotLed = document.getElementById('led-dot');
+
+        function setStatus(text, color) {
+            statusMsg.innerText = text;
+            statusMsg.style.color = color;
+            dotLed.style.backgroundColor = color;
+        }
+
+        async function connectBLE() {
+            try {
+                setStatus('SCANNING...', 'var(--primary-cyan)');
+                bleDevice = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: 'Smart Health Gauntlet' }],
+                    optionalServices: [SERVICE_UUID]
+                });
+                await finishConnection(bleDevice);
+            } catch (err) {
+                setStatus('CONNECTION ABORTED', 'var(--accent-error)');
+            }
+        }
+
+        async function finishConnection(device) {
+            device.addEventListener('gattserverdisconnected', onDisconnected);
+            setStatus('NEGOTIATING HANDSHAKE...', 'var(--primary-cyan)');
+
+            const server = await device.gatt.connect();
+            const service = await server.getPrimaryService(SERVICE_UUID);
+            bleCharacteristic = await service.getCharacteristic(CHARACTERISTIC_UUID);
+
+            await bleCharacteristic.startNotifications();
+            bleCharacteristic.addEventListener('characteristicvaluechanged', onBLEData);
+
+            setStatus('UPLINK ESTABLISHED', 'var(--accent-green)');
+            document.getElementById('btn-ble').style.display = 'none';
+            document.getElementById('btn-disconnect').style.display = 'inline-block';
+
+            if (autoReconnectTimer) { clearInterval(autoReconnectTimer); autoReconnectTimer = null; }
+        }
+
+        async function autoReconnect() {
+            if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return false;
+            try {
+                const devices = await navigator.bluetooth.getDevices();
+                for (const d of devices) {
+                    try {
+                        setStatus('AUTO-RECONNECTING...', 'var(--primary-blue)');
+                        bleDevice = d;
+                        await finishConnection(d);
+                        return true;
+                    } catch (e) { }
+                }
+            } catch (e) { }
+            return false;
+        }
+
+        function disconnectBLE() {
+            if (autoReconnectTimer) { clearInterval(autoReconnectTimer); autoReconnectTimer = null; }
+            if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
+        }
+
+        function onDisconnected() {
+            setStatus('LINK LOST. RETRYING...', 'var(--accent-error)');
+            document.getElementById('btn-ble').style.display = 'inline-block';
+            document.getElementById('btn-disconnect').style.display = 'none';
+
+            if (!autoReconnectTimer) {
+                autoReconnectTimer = setInterval(async () => {
+                    const success = await autoReconnect();
+                    if (success) { clearInterval(autoReconnectTimer); autoReconnectTimer = null; }
+                }, 3000);
+            }
+        }
+
+        window.addEventListener('load', async () => {
+            const success = await autoReconnect();
+            if (!success) setStatus('SYSTEM STANDBY', 'var(--text-dim)');
+        });
+
+        // =====================================
+        // NEW STRING PARSER LOGIC
+        // =====================================
+        function onBLEData(event) {
+            let decoder = new TextDecoder('utf-8');
+            let rawStr = decoder.decode(event.target.value);
+            document.getElementById('raw-log').innerText = rawStr;
+
+            // Expected Format: "qw1,qx1,qy1,qz1_qw2,qx2,qy2...|T:0,1,0"
+            try {
+                let parts = rawStr.split('|');
+                let imuStr = parts[0];
+                let touchStr = parts[1];
+
+                // Parse IMU (5 ngón) quaternions
+                let fingers = imuStr.split('_');
+                for (let i = 0; i < Math.min(5, fingers.length); i++) {
+                    let q = fingers[i].split(',');
+                    if (q.length >= 4) {
+                        targQ[i][0] = parseFloat(q[0]);
+                        targQ[i][1] = parseFloat(q[1]);
+                        targQ[i][2] = parseFloat(q[2]);
+                        targQ[i][3] = parseFloat(q[3]);
+                    }
+                }
+
+                // Parse Touch Pads (T:0,1,0,1)
+                if (touchStr && touchStr.startsWith("T:")) {
+                    let vals = touchStr.substring(2).split(',');
+                    updateTouchNode('t-index', vals[0]);
+                    updateTouchNode('t-middle', vals[1]);
+                    updateTouchNode('t-ring', vals[2]);
+                    updateTouchNode('t-pinky', vals[3]);
+                    // Lưu touch cho AI feature vector
+                    lastTouchVals = vals.map(v => parseInt(v) || 0);
+                }
+
+                // Ghi frame cho DTW nếu đang recording
+                dtwCaptureFrame();
+                // Thu thập / dự đoán AI
+                aiProcessFrame();
+
+            } catch (e) {
+                // Ignore silent parsing chunks
+            }
+        }
+
+        function updateTouchNode(id, val) {
+            let node = document.getElementById(id);
+            if (!node) return;
+            if (val == '1' || val == 'true') {
+                node.classList.add('touch-active');
+            } else {
+                node.classList.remove('touch-active');
+            }
+        }
+
+        // =====================================
+        // DTW TELEREHABILITATION ENGINE
+        // =====================================
+        let dtwBaseline = [];       // Mảng frame baseline của bác sĩ
+        let dtwPatient = [];        // Mảng frame bệnh nhân
+        let isRecordingBaseline = false;
+        let isRecordingPatient = false;
+        const DTW_MAX_FRAMES = 150; // Tối đa 3 giây @ 50Hz
+
+        // Lấy snapshot quaternion hiện tại (5 ngón × 4 = 20 giá trị)
+        function getCurrentFrame() {
+            let frame = [];
+            for (let i = 0; i < 5; i++) {
+                frame.push(targQ[i][0], targQ[i][1], targQ[i][2], targQ[i][3]);
+            }
+            return frame;
+        }
+
+        // Ghi frame vào buffer mỗi lần nhận BLE data (gọi từ onBLEData)
+        function dtwCaptureFrame() {
+            let frame = getCurrentFrame();
+            if (isRecordingBaseline && dtwBaseline.length < DTW_MAX_FRAMES) {
+                dtwBaseline.push(frame);
+                setDtwStatus(`Recording baseline... ${dtwBaseline.length}/${DTW_MAX_FRAMES}`);
+                if (dtwBaseline.length >= DTW_MAX_FRAMES) stopBaseline();
+            }
+            if (isRecordingPatient && dtwPatient.length < DTW_MAX_FRAMES) {
+                dtwPatient.push(frame);
+                setDtwStatus(`Recording patient... ${dtwPatient.length}/${DTW_MAX_FRAMES}`);
+                if (dtwPatient.length >= DTW_MAX_FRAMES) stopPatient();
+            }
+        }
+
+        // --- NÚT RECORD BASELINE ---
+        function toggleBaseline() {
+            if (isRecordingBaseline) {
+                stopBaseline();
+            } else {
+                dtwBaseline = [];
+                isRecordingBaseline = true;
+                document.getElementById('btn-baseline').classList.add('recording');
+                document.getElementById('btn-baseline').innerHTML = '&#9632; STOP BASELINE';
+                document.getElementById('btn-patient').disabled = true;
+                setDtwStatus('Recording baseline... 0/' + DTW_MAX_FRAMES);
+                setDtwScore('--', null);
+            }
+        }
+
+        function stopBaseline() {
+            isRecordingBaseline = false;
+            document.getElementById('btn-baseline').classList.remove('recording');
+            document.getElementById('btn-baseline').innerHTML = '&#9679; RE-RECORD';
+            document.getElementById('btn-patient').disabled = false;
+            setDtwStatus(`Baseline saved (${dtwBaseline.length} frames). Ready for patient.`);
+        }
+
+        // --- NÚT PATIENT ATTEMPT ---
+        function togglePatient() {
+            if (isRecordingPatient) {
+                stopPatient();
+            } else {
+                dtwPatient = [];
+                isRecordingPatient = true;
+                document.getElementById('btn-patient').classList.add('recording');
+                document.getElementById('btn-patient').innerHTML = '&#9632; STOP ATTEMPT';
+                document.getElementById('btn-baseline').disabled = true;
+                setDtwStatus('Recording patient... 0/' + DTW_MAX_FRAMES);
+            }
+        }
+
+        function stopPatient() {
+            isRecordingPatient = false;
+            document.getElementById('btn-patient').classList.remove('recording');
+            document.getElementById('btn-patient').innerHTML = '&#9679; RETRY ATTEMPT';
+            document.getElementById('btn-baseline').disabled = false;
+
+            if (dtwBaseline.length < 5 || dtwPatient.length < 5) {
+                setDtwStatus('Not enough data. Record at least 0.1s.');
+                return;
+            }
+
+            // Tính DTW
+            setDtwStatus('Computing DTW alignment...');
+            setTimeout(() => {
+                let dist = computeDTW(dtwBaseline, dtwPatient);
+                // Chuyển khoảng cách thành % tương đồng
+                // Dùng hàm sigmoid-like: score = 100 * exp(-k * dist)
+                // k được chọn để dist trung bình (~2.0) cho ra ~85%
+                let score = Math.round(100 * Math.exp(-0.08 * dist));
+                score = Math.max(0, Math.min(100, score));
+                setDtwScore(score + ' %', score);
+                setDtwStatus(`DTW distance: ${dist.toFixed(2)} | Similarity: ${score}%`);
+            }, 50);
+        }
+
+        // --- THUẬT TOÁN DTW (Dynamic Time Warping) ---
+        // Tính khoảng cách Euclidean giữa 2 frame (20 chiều)
+        function frameDistance(a, b) {
+            let sum = 0;
+            for (let i = 0; i < a.length; i++) {
+                let d = a[i] - b[i];
+                sum += d * d;
+            }
+            return Math.sqrt(sum);
+        }
+
+        // DTW với cửa sổ Sakoe-Chiba (giới hạn băng thông chống O(n²) quá lớn)
+        function computeDTW(seq1, seq2) {
+            let n = seq1.length;
+            let m = seq2.length;
+            let w = Math.max(10, Math.abs(n - m) + 5); // Sakoe-Chiba window
+
+            // Ma trận chi phí (chỉ cần 2 hàng để tiết kiệm RAM)
+            let prev = new Float32Array(m + 1).fill(Infinity);
+            let curr = new Float32Array(m + 1).fill(Infinity);
+            prev[0] = 0;
+
+            for (let i = 1; i <= n; i++) {
+                curr.fill(Infinity);
+                let jStart = Math.max(1, i - w);
+                let jEnd = Math.min(m, i + w);
+                for (let j = jStart; j <= jEnd; j++) {
+                    let cost = frameDistance(seq1[i - 1], seq2[j - 1]);
+                    curr[j] = cost + Math.min(prev[j], curr[j - 1], prev[j - 1]);
+                }
+                [prev, curr] = [curr, prev]; // Swap
+            }
+
+            // Chuẩn hóa theo chiều dài đường đi
+            return prev[m] / (n + m);
+        }
+
+        // --- UI HELPERS ---
+        function setDtwStatus(text) {
+            document.getElementById('dtw-status').innerText = text;
+        }
+
+        function setDtwScore(text, numericScore) {
+            let el = document.getElementById('dtw-score-val');
+            let bar = document.getElementById('dtw-bar');
+            el.innerText = text;
+            if (numericScore !== null) {
+                bar.style.width = numericScore + '%';
+                // Đổi màu theo mức điểm
+                if (numericScore >= 80) {
+                    el.style.color = 'var(--accent-green)';
+                    bar.style.background = 'linear-gradient(90deg, var(--primary-cyan), var(--accent-green))';
+                } else if (numericScore >= 50) {
+                    el.style.color = 'var(--primary-cyan)';
+                    bar.style.background = 'linear-gradient(90deg, var(--primary-blue), var(--primary-cyan))';
+                } else {
+                    el.style.color = 'var(--accent-error)';
+                    bar.style.background = 'linear-gradient(90deg, var(--accent-error), #ff8c42)';
+                }
+            } else {
+                bar.style.width = '0%';
+                el.style.color = 'var(--accent-green)';
+            }
+        }
+
+        // =====================================
+        // TENSORFLOW.js SIGN LANGUAGE CLASSIFIER
+        // =====================================
+        const AI_FEATURES = 24; // 5 fingers × 4 quat + 4 touch
+        let aiDataset = {};     // { "A": [[...24 floats...], ...], "B": [...] }
+        let aiModel = null;
+        let aiLabels = [];      // ["A", "B", "C", ...]
+        let isCollecting = false;
+        let isPredicting = false;
+        let lastTouchVals = [0, 0, 0, 0];
+
+        // Lấy feature vector hiện tại (20 quat + 4 touch = 24)
+        function getAIFeatures() {
+            let features = [];
+            for (let i = 0; i < 5; i++) {
+                features.push(targQ[i][0], targQ[i][1], targQ[i][2], targQ[i][3]);
+            }
+            features.push(...lastTouchVals);
+            return features;
+        }
+
+        // Gọi từ onBLEData — thu thập hoặc dự đoán
+        function aiProcessFrame() {
+            if (isCollecting) {
+                let label = getCurrentLabel();
+                if (!aiDataset[label]) aiDataset[label] = [];
+                aiDataset[label].push(getAIFeatures());
+                updateSampleGrid();
+            }
+            if (isPredicting && aiModel) {
+                let input = tf.tensor2d([getAIFeatures()]);
+                let prediction = aiModel.predict(input);
+                let predIdx = prediction.argMax(1).dataSync()[0];
+                let confidence = prediction.max().dataSync()[0];
+                input.dispose();
+                prediction.dispose();
+
+                let letter = aiLabels[predIdx];
+                let confPct = Math.round(confidence * 100);
+                document.getElementById('sign-output').innerText = letter;
+                setAIStatus(`Prediction: ${letter} (${confPct}% confidence)`);
+            }
+        }
+
+        function getCurrentLabel() {
+            let custom = document.getElementById('ai-custom-label').value.trim().toUpperCase();
+            return custom || document.getElementById('ai-label-select').value;
+        }
+
+        // --- THU THẬP DỮ LIỆU ---
+        function toggleCollect() {
+            isCollecting = !isCollecting;
+            let btn = document.getElementById('btn-collect');
+            if (isCollecting) {
+                btn.innerHTML = '&#9632; STOP';
+                btn.classList.add('btn-collect-active');
+                setAIStatus(`Collecting for label "${getCurrentLabel()}"...`);
+            } else {
+                btn.innerHTML = '&#9679; COLLECT';
+                btn.classList.remove('btn-collect-active');
+                updateSampleGrid();
+                checkTrainReady();
+            }
+        }
+
+        function addCustomLabel() {
+            let input = document.getElementById('ai-custom-label');
+            let label = input.value.trim().toUpperCase();
+            if (!label) return;
+            let select = document.getElementById('ai-label-select');
+            // Kiểm tra trùng
+            for (let opt of select.options) {
+                if (opt.value === label) { select.value = label; input.value = ''; return; }
+            }
+            let option = document.createElement('option');
+            option.value = label;
+            option.text = label;
+            select.add(option);
+            select.value = label;
+            input.value = '';
+            setAIStatus(`Added label "${label}"`);
+        }
+
+        function updateSampleGrid() {
+            let grid = document.getElementById('ai-sample-grid');
+            grid.innerHTML = '';
+            let total = 0;
+            for (let label in aiDataset) {
+                let count = aiDataset[label].length;
+                total += count;
+                let tag = document.createElement('span');
+                tag.className = 'sample-tag';
+                tag.innerText = `${label}: ${count}`;
+                grid.appendChild(tag);
+            }
+            setAIStatus(`Total samples: ${total}`);
+        }
+
+        function checkTrainReady() {
+            let labels = Object.keys(aiDataset);
+            let ready = labels.length >= 2 && labels.every(l => aiDataset[l].length >= 5);
+            document.getElementById('btn-train').disabled = !ready;
+        }
+
+        function clearAllData() {
+            if (!confirm('Clear all training data?')) return;
+            aiDataset = {};
+            aiModel = null;
+            aiLabels = [];
+            document.getElementById('ai-sample-grid').innerHTML = '';
+            document.getElementById('btn-train').disabled = true;
+            document.getElementById('btn-predict').disabled = true;
+            document.getElementById('btn-save-model').disabled = true;
+            document.getElementById('sign-output').innerText = '[ STANDBY ]';
+            document.getElementById('ai-train-bar').style.width = '0%';
+            setAIStatus('All data cleared.');
+        }
+
+        // --- TRAINING ---
+        async function trainModel() {
+            let labels = Object.keys(aiDataset);
+            if (labels.length < 2) { setAIStatus('Need at least 2 labels.'); return; }
+
+            aiLabels = labels.sort();
+            let xs = [], ys = [];
+
+            for (let i = 0; i < aiLabels.length; i++) {
+                for (let sample of aiDataset[aiLabels[i]]) {
+                    xs.push(sample);
+                    ys.push(i);
+                }
+            }
+
+            let xTensor = tf.tensor2d(xs);
+            let yTensor = tf.oneHot(tf.tensor1d(ys, 'int32'), aiLabels.length);
+
+            // Tạo model MLP 3 lớp
+            aiModel = tf.sequential();
+            aiModel.add(tf.layers.dense({ inputShape: [AI_FEATURES], units: 64, activation: 'relu' }));
+            aiModel.add(tf.layers.dropout({ rate: 0.2 }));
+            aiModel.add(tf.layers.dense({ units: 32, activation: 'relu' }));
+            aiModel.add(tf.layers.dense({ units: aiLabels.length, activation: 'softmax' }));
+
+            aiModel.compile({
+                optimizer: tf.train.adam(0.001),
+                loss: 'categoricalCrossentropy',
+                metrics: ['accuracy']
+            });
+
+            setAIStatus('Training...');
+            document.getElementById('btn-train').disabled = true;
+            let totalEpochs = 50;
+
+            await aiModel.fit(xTensor, yTensor, {
+                epochs: totalEpochs,
+                batchSize: 16,
+                shuffle: true,
+                validationSplit: 0.15,
+                callbacks: {
+                    onEpochEnd: (epoch, logs) => {
+                        let pct = Math.round(((epoch + 1) / totalEpochs) * 100);
+                        document.getElementById('ai-train-bar').style.width = pct + '%';
+                        setAIStatus(`Epoch ${epoch + 1}/${totalEpochs} — Acc: ${(logs.acc * 100).toFixed(1)}% | Val: ${(logs.val_acc * 100).toFixed(1)}%`);
+                    }
+                }
+            });
+
+            xTensor.dispose();
+            yTensor.dispose();
+
+            document.getElementById('btn-train').disabled = false;
+            document.getElementById('btn-predict').disabled = false;
+            document.getElementById('btn-save-model').disabled = false;
+            setAIStatus(`Training complete! ${aiLabels.length} classes: [${aiLabels.join(', ')}]`);
+        }
+
+        // --- PREDICT ---
+        function togglePredict() {
+            isPredicting = !isPredicting;
+            let btn = document.getElementById('btn-predict');
+            if (isPredicting) {
+                btn.innerText = 'STOP';
+                btn.style.borderColor = 'var(--accent-green)';
+                btn.style.color = 'var(--accent-green)';
+                setAIStatus('Live prediction active...');
+            } else {
+                btn.innerText = 'PREDICT';
+                btn.style.borderColor = '';
+                btn.style.color = '';
+                document.getElementById('sign-output').innerText = '[ STANDBY ]';
+                setAIStatus('Prediction stopped.');
+            }
+        }
+
+        // --- SAVE / LOAD ---
+        async function saveModel() {
+            if (!aiModel) return;
+            await aiModel.save('localstorage://sgauntlet-model');
+            localStorage.setItem('sgauntlet-labels', JSON.stringify(aiLabels));
+            localStorage.setItem('sgauntlet-dataset', JSON.stringify(aiDataset));
+            setAIStatus('Model + data saved to browser storage.');
+        }
+
+        async function loadModel() {
+            try {
+                aiModel = await tf.loadLayersModel('localstorage://sgauntlet-model');
+                let savedLabels = localStorage.getItem('sgauntlet-labels');
+                let savedDataset = localStorage.getItem('sgauntlet-dataset');
+                if (savedLabels) aiLabels = JSON.parse(savedLabels);
+                if (savedDataset) {
+                    aiDataset = JSON.parse(savedDataset);
+                    updateSampleGrid();
+                    checkTrainReady();
+                }
+                document.getElementById('btn-predict').disabled = false;
+                document.getElementById('btn-save-model').disabled = false;
+                setAIStatus(`Model loaded! Classes: [${aiLabels.join(', ')}]`);
+            } catch (e) {
+                setAIStatus('No saved model found.');
+            }
+        }
+
+        function setAIStatus(text) {
+            document.getElementById('ai-status').innerText = text;
+        }
+
+        // Tự động load model khi mở trang
+        window.addEventListener('load', () => { loadModel(); });
+
+    </script>
+</body>
+
+</html>
