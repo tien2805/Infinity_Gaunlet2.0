@@ -4,7 +4,27 @@ A motion-sensing glove with an AI dashboard. An Arduino Nano 33 BLE reads five m
 
 **[Open the dashboard](https://infinity-gaunlet2-0.vercel.app)** (needs Chrome or Edge for Web Bluetooth, and the glove for live data)
 
-![Dashboard with gesture training, finger orientation and touch pad panels](docs/dashboard.jpg)
+![Dashboard collecting samples for three gestures, training the model, then predicting](docs/dashboard-demo.gif)
+
+*Recorded with simulated glove data, not a real glove. The training and prediction are real and run in the browser.*
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph glove [Glove]
+        imu["5 x MPU6050"] --> mux[TCA9548A multiplexer]
+        touch["4 x TTP223 touch pads"] --> mcu
+        mux -- I2C --> mcu["Arduino Nano 33 BLE<br>calibration, Madgwick filter"]
+        mcu --> motor[vibration motor]
+    end
+    mcu -- "Bluetooth LE<br>5 quaternions + 4 touch states" --> parse
+    subgraph web [Browser dashboard]
+        parse[Web Bluetooth receiver] --> live[Live telemetry]
+        parse --> nn["Gesture classifier<br>(TensorFlow.js)"]
+        parse --> dtw["Movement comparison<br>(dynamic time warping)"]
+    end
+```
 
 ## Features
 
