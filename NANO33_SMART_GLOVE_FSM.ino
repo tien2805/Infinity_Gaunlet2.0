@@ -327,7 +327,7 @@ void setup() {
 
   // Khởi tạo BLE ngay trong setup() để luôn phát sóng
   // dù cảm biến có lỗi hay không (giống code gốc)
-  if (!BLE.begin()) {To
+  if (!BLE.begin()) {
     Serial.println("[SETUP] BLE init FAILED!");
     while (1); // Dừng nếu BLE hỏng
   }
