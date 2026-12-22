@@ -11,19 +11,13 @@ A motion-sensing glove with an AI dashboard. An Arduino Nano 33 BLE reads five m
 ## How it works
 
 ```mermaid
-flowchart LR
-    subgraph glove [Glove]
-        imu["5 x MPU6050"] --> mux[TCA9548A multiplexer]
-        touch["4 x TTP223 touch pads"] --> mcu
-        mux -- I2C --> mcu["Arduino Nano 33 BLE<br>calibration, Madgwick filter"]
-        mcu --> motor[vibration motor]
-    end
-    mcu -- "Bluetooth LE<br>5 quaternions + 4 touch states" --> parse
-    subgraph web [Browser dashboard]
-        parse[Web Bluetooth receiver] --> live[Live telemetry]
-        parse --> nn["Gesture classifier<br>(TensorFlow.js)"]
-        parse --> dtw["Movement comparison<br>(dynamic time warping)"]
-    end
+flowchart TB
+    imu["5 x MPU6050<br>motion sensors"] -- "I2C, through TCA9548A" --> mcu
+    touch["4 x TTP223<br>touch pads"] --> mcu["Arduino Nano 33 BLE<br>calibration, Madgwick filter"]
+    mcu -- "Bluetooth LE<br>5 quaternions, 4 touch states" --> web[Browser dashboard]
+    web --> live[Live telemetry]
+    web --> nn["Gesture classifier<br>(TensorFlow.js)"]
+    web --> dtw["Movement comparison<br>(dynamic time warping)"]
 ```
 
 ## Features
